@@ -5,3 +5,5 @@ __pycache__/
 *.log
 *:Zone.Identifier
 .app.pid
+ringkasan-log.txt
+kredensial-latihan.txt
