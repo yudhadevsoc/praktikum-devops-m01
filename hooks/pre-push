@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+ROOT="$(git rev-parse --show-toplevel)"
+if ! "$ROOT/ci.sh" lint test; then
+  echo "PUSH DITOLAK: perbaiki error di atas, lalu push ulang."
+  exit 1
+fi
