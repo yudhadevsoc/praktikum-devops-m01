@@ -12,6 +12,7 @@ REQ_FILE="${APP_DIR}/requirements.txt"
 APP_FILE="${APP_DIR}/src/app.py"
 PID_FILE="${APP_DIR}/.app.pid"
 # shellcheck source=lib/common.sh
+# shellcheck disable=SC1091
 source "${APP_DIR}/lib/common.sh"
 DEFAULT_PORT="${PORT:-5000}"
 HEALTH_PATH="/health"
