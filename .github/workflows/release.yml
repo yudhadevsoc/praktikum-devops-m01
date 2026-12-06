@@ -1,0 +1,57 @@
+# DRAF Minggu 10 (JS-DVO-10) — release.yml
+# Verifikasi terhadap Modul-Ajar-DevOps-M10-Polibatam.pdf sebelum dipakai.
+# Berjalan saat release diterbitkan (tag v0.1.0, "Release v0.1.0").
+# Placeholder yudhadevsoc diisi username Docker Hub Yudha saat JOB 3.
+# Catatan: modul menyebut "create-release step", tetapi workflow ini sudah
+# dipicu oleh release yang diterbitkan, jadi langkah yang benar adalah
+# melampirkan artifact ke release yang sudah ada (gh release upload),
+# bukan membuat release kedua.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+      - name: Metadata image
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: yudhadevsoc/sentra
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - name: Login Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build dan push image rilis
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Siapkan artifact rilis
+        run: |
+          mkdir -p dist
+          {
+            echo "release: ${{ github.ref_name }}"
+            echo "commit: ${{ github.sha }}"
+            echo "image: yudhadevsoc/sentra"
+          } > dist/build-info.txt
+      - name: Lampirkan artifact ke release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/build-info.txt --clobber
