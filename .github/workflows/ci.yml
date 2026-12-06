@@ -1,6 +1,9 @@
-# Minggu 10 (JS-DVO-10) — ci.yml, JOB 1 + JOB 4
-# Pipeline Python Minggu 9 dipertahankan, trigger diperluas.
-# Job publish ditambahkan di JOB 3 setelah secret Docker Hub tersedia.
+# DRAF Minggu 10 (JS-DVO-10) — ci.yml
+# Verifikasi terhadap Modul-Ajar-DevOps-M10-Polibatam.pdf sebelum dipakai.
+# Adaptasi dari contoh Node di modul ke aplikasi Flask app-sentra:
+# pipeline Python dari Minggu 9 dipertahankan, trigger diperluas.
+# Placeholder yudhadevsoc diisi username Docker Hub Yudha saat JOB 3.
+# Job publish hanya jalan di luar pull request, karena secret tidak tersedia di PR.
 name: CI
 
 on:
@@ -48,6 +51,7 @@ jobs:
           mkdir -p dist
           {
             echo "commit: ${{ github.sha }}"
+            echo "image: yudhadevsoc/sentra"
             echo "tanggal: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > dist/build-info.txt
       - name: Unggah artifact build
@@ -62,4 +66,30 @@ jobs:
             echo "## Build Sukses"
             echo ""
             echo "Commit: ${{ github.sha }}"
+            echo "Image: yudhadevsoc/sentra"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: build-smoke
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+      - name: Login Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Siapkan tag pendek
+        id: vars
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build dan push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            yudhadevsoc/sentra:latest
+            yudhadevsoc/sentra:sha-${{ steps.vars.outputs.short_sha }}
