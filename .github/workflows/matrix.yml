@@ -1,0 +1,54 @@
+# DRAF Minggu 10 (JS-DVO-10) — matrix.yml
+# Verifikasi terhadap Modul-Ajar-DevOps-M10-Polibatam.pdf sebelum dipakai.
+# Adaptasi dari contoh Node [18, 20, 22] di modul ke Python:
+# modul sendiri menyebut check lint-test (3.11) dan lint-test (3.12) di
+# catatan branch protection JOB 2, jadi matriks memakai Python 3.11/3.12.
+# Hasilnya 4 kombinasi (2 versi Python x 2 OS), bukan 6 seperti contoh Node.
+# Di Windows, ci.sh tidak dipakai (butuh bash + shellcheck); yang dijalankan
+# langsung adalah py_compile dan pytest, dengan cache pip.
+name: Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+      - name: Siapkan Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Pasang shellcheck (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -y && sudo apt-get install -y shellcheck
+      - name: Lint dan unit test (Ubuntu)
+        if: runner.os == 'Linux'
+        run: ./ci.sh lint test
+      - name: Pasang dependensi (Windows)
+        if: runner.os == 'Windows'
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Unit test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python -m py_compile src/app.py
+          python -m pytest -q
