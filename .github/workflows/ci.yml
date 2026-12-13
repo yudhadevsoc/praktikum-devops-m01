@@ -1,9 +1,3 @@
-# DRAF Minggu 10 (JS-DVO-10) — ci.yml
-# Verifikasi terhadap Modul-Ajar-DevOps-M10-Polibatam.pdf sebelum dipakai.
-# Adaptasi dari contoh Node di modul ke aplikasi Flask app-sentra:
-# pipeline Python dari Minggu 9 dipertahankan, trigger diperluas.
-# Placeholder yudhadevsoc diisi username Docker Hub Yudha saat JOB 3.
-# Job publish hanya jalan di luar pull request, karena secret tidak tersedia di PR.
 name: CI
 
 on:
@@ -13,10 +7,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  repository_dispatch:
-  schedule:
-    - cron: '0 2 * * 1'
-  workflow_call:
 
 permissions:
   contents: read
@@ -36,9 +26,55 @@ jobs:
         run: sudo apt-get update -y && sudo apt-get install -y shellcheck
       - name: Lint dan unit test
         run: ./ci.sh lint test
+      - name: Ringkasan coverage
+        if: always()
+        run: |
+          {
+            echo "## Coverage"
+            echo ""
+            if [ -f coverage.xml ]; then
+              python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("coverage.xml").getroot()
+          print(f"Coverage total: {float(root.get('line-rate', 0)) * 100:.2f}%")
+          PY
+            else
+              echo "coverage.xml tidak ditemukan"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Unggah laporan test dan coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-test-coverage
+          path: |
+            laporan-test.xml
+            coverage.xml
+          retention-days: 7
+
+  integration:
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+      - name: Siapkan Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Integration test Redis
+        run: ./ci.sh integration
+      - name: Unggah laporan integrasi
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-integrasi
+          path: laporan-integrasi.xml
+          retention-days: 7
 
   build-smoke:
-    needs: lint-test
+    needs: [lint-test, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -60,14 +96,6 @@ jobs:
           name: build-output
           path: dist/
           retention-days: 7
-      - name: Tulis ringkasan build
-        run: |
-          {
-            echo "## Build Sukses"
-            echo ""
-            echo "Commit: ${{ github.sha }}"
-            echo "Image: yudhadevsoc/sentra"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: build-smoke

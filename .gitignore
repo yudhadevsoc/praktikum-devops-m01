@@ -8,3 +8,10 @@ ringkasan-log.txt
 healthwatch.log
 .app.pid
 *:Zone.Identifier
+
+# Laporan CI Minggu 11
+laporan-test.xml
+laporan-integrasi.xml
+coverage.xml
+.coverage
+dist/
